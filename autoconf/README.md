@@ -80,6 +80,17 @@ custom_files_upload = autoconf/atoms3-thermometer.autoconf
 4. **Versteckte .autoconf Datei wird erstellt**
    - Verhindert mehrfache Anwendung
 
+## Display drehen (AtomS3)
+
+In der Web-GUI gibt es den Button **Display drehen**: Er schaltet das Bild um 90 Grad weiter
+(R0 → R1 → R2 → R3 → R0) und startet das Gerät neu (ca. 10 s). Die Drehung steht in der
+Einstellung `DisplayRotate` und bleibt auch nach Stromtrennung erhalten. Der Titel zeigt die
+aktuelle Lage (`SENSOR DATA R2`). Mit USB-Anschluss unten steht die Schrift bei R2 richtig herum.
+
+Warum mit Neustart: `DisplayRotate` zur Laufzeit initialisiert den Display-Treiber neu, setzt
+dabei die Invertierung zurück (Bild weiß) und die Versätze aus `display.ini` passen nur beim
+Start. Die Werte `:0`–`:3` sind auf diesen Startweg abgestimmt.
+
 ## Reapply (erneut anwenden)
 
 Falls du die Konfiguration erneut anwenden möchtest:

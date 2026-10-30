@@ -1,17 +1,25 @@
 # AtomS3 Sensor Display
 import json
 
-# Display-Konfiguration: display.ini setzt Rotation 2 + Invert 1 via :S Zeile,
-# hier korrigieren wir auf die tatsaechlich gewuenschten Werte
-tasmota.cmd("DisplayRotate 0")
-tasmota.cmd("DisplayInvert 0")
+# Die Drehung steht in der Einstellung DisplayRotate (bleibt ueber Neustart erhalten)
+# und wird beim Start vom Display-Treiber selbst gesetzt - hier nicht ueberschreiben.
+tasmota.cmd("DisplayInvert 1")
+
+# Display um 90 Grad weiterdrehen (0 -> 1 -> 2 -> 3 -> 0) und neu starten.
+# Drehen zur Laufzeit initialisiert das Display neu (Invertierung weg, Bildreste
+# am Rand, Lage nach Neustart anders) - nur der Startweg ist sauber.
+def rotate_display()
+    var rot = (tasmota.cmd("DisplayRotate")["DisplayRotate"] + 1) % 4
+    tasmota.cmd("Backlog DisplayRotate " + str(rot) + "; Restart 1")
+end
 
 var scr = lv.screen_active()
 scr.set_style_bg_color(lv.color_hex(0x000000), 0)
 
 # Titel
 var title = lv.label(scr)
-title.set_text("SENSOR DATA")
+# Kennung der Drehrichtung (R0-R3) im Titel, damit Raender je Richtung zuordenbar sind
+title.set_text("SENSOR DATA R" + str(tasmota.cmd("DisplayRotate")["DisplayRotate"]))
 title.set_style_text_color(lv.color_hex(0xFF0000), 0)
 title.align(lv.ALIGN_TOP_MID, 0, 5)
 
@@ -86,10 +94,18 @@ update_sensors()
 # Dimmer-Slider und Dim-Button aus Web-UI ausblenden
 # o1 = Power Button 1 (Dim), .r = Slider-Container
 # o2 (Display Button) bleibt sichtbar
+# Zusaetzlich Button "Display drehen": la() schickt &m_rot=1, web_sensor() wertet es aus
 import webserver
 class HideDimmer : Driver
     def web_add_main_button()
         webserver.content_send("<style>#o1,.r{display:none!important}</style>")
+        webserver.content_send("<p></p><button onclick='la(\"&m_rot=1\");'>Display drehen</button>")
+    end
+
+    def web_sensor()
+        if webserver.has_arg("m_rot")
+            rotate_display()
+        end
     end
 end
 tasmota.add_driver(HideDimmer())
