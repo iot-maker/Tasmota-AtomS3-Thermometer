@@ -18,3 +18,6 @@ DimmerRange 40,60
 ; Display-Einstellungen persistent setzen
 DisplayRotate 0
 DisplayInvert 0
+
+; Zeitzone Mitteleuropa mit automatischer Sommerzeit (TimeStd/TimeDst Standard)
+Timezone 99

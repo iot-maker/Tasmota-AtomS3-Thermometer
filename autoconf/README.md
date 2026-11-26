@@ -4,11 +4,13 @@ Dieser Ordner enthält alle Dateien für die automatische Konfiguration via Tasm
 
 ## Inhalt
 
-- **init.bat** - Einmalige Befehle beim ersten Boot (Template, WebButton-Namen, DimmerRange)
+- **init.bat** - Einmalige Befehle beim ersten Boot (Template, WebButton-Namen, DimmerRange, Zeitzone)
 - **display.ini** - Display-Konfiguration für das GC9107 Display
 - **autoexec.be** - Berry-Script für die Sensor-Anzeige (läuft bei jedem Boot)
 
 ## AtomS3R
+
+> Drehen ohne Neustart, Gerätetaste und VPD-Zeile sind bisher nur in der AtomS3-Variante.
 
 Die Quelldateien für den **AtomS3R** liegen im Unterordner [`atoms3r/`](atoms3r/), die fertige Datei ist `atoms3r-thermometer.autoconf`. Neu packen mit `python atoms3r/create_autoconf.py`.
 
@@ -69,6 +71,7 @@ custom_files_upload = autoconf/atoms3-thermometer.autoconf
    - WebButton2 wird zu "Display" umbenannt
    - WebButton1 wird zu "Dim" umbenannt
    - DimmerRange wird auf 40-60% gesetzt
+   - Zeitzone Mitteleuropa mit automatischer Sommerzeit (`Timezone 99`)
 
 2. **display.ini wird ins Filesystem kopiert**
    - Display-Treiber wird initialisiert
@@ -80,16 +83,43 @@ custom_files_upload = autoconf/atoms3-thermometer.autoconf
 4. **Versteckte .autoconf Datei wird erstellt**
    - Verhindert mehrfache Anwendung
 
+## Anzeige (AtomS3)
+
+```
+SENSOR DATA R0        Titel, R0-R3 = aktuelle Drehung
+IR: 20.8 C            Blatttemperatur (MLX90614, Objekt)
+Amb: 24.8 C           Eigentemperatur des IR-Sensors
+Temp: 23.9 C          Lufttemperatur (SHT4X)
+Hum: 31.0 %           Luftfeuchte (SHT4X)
+-------------------
+VPD: 1.54 kPa         Blatt-VPD, Farbe = Ampel
+```
+
+Der Luftdruck (BMP280) wird gemessen, aber nicht angezeigt.
+
+**VPD** (Dampfdruckdefizit am Blatt) = SVP(Blatt) − SVP(Luft) × rF/100, Sättigungsdampfdruck
+nach Magnus/Tetens (`0.6108 · e^(17.27·T/(T+237.3))` kPa). Blatt = `IR`, Luft = `Temp`/`Hum`.
+`Amb` geht bewusst nicht ein – das ist die Gehäusetemperatur des IR-Sensors.
+Ampel: **grün** 0,8–1,2 kPa · **gelb** 0,4–0,8 und 1,2–1,6 · **rot** unter 0,4 / über 1,6.
+Fehlt ein Sensor, steht `VPD: --` in Grau.
+
 ## Display drehen (AtomS3)
 
-In der Web-GUI gibt es den Button **Display drehen**: Er schaltet das Bild um 90 Grad weiter
-(R0 → R1 → R2 → R3 → R0) und startet das Gerät neu (ca. 10 s). Die Drehung steht in der
-Einstellung `DisplayRotate` und bleibt auch nach Stromtrennung erhalten. Der Titel zeigt die
+Das Bild lässt sich ohne Neustart in 90-Grad-Schritten drehen (R0 → R1 → R2 → R3 → R0):
+
+- **Gerätetaste** (die Display-Fläche, Button1): einmal drücken = weiterdrehen.
+  Doppelklick = Display an/aus (POWER2).
+- **Web-GUI**: Button **Display drehen**.
+
+Die Taste ist per `SetOption73 1` von den Schaltausgängen entkoppelt (setzt `autoexec.be` bei
+jedem Start); die Aktionen hängen als Berry-Regeln an `Button1#Action`. Die Drehung steht in der Einstellung `DisplayRotate`
+und bleibt auch nach Neustart und Stromtrennung erhalten. Der Titel zeigt die
 aktuelle Lage (`SENSOR DATA R2`). Mit USB-Anschluss unten steht die Schrift bei R2 richtig herum.
 
-Warum mit Neustart: `DisplayRotate` zur Laufzeit initialisiert den Display-Treiber neu, setzt
-dabei die Invertierung zurück (Bild weiß) und die Versätze aus `display.ini` passen nur beim
-Start. Die Werte `:0`–`:3` sind auf diesen Startweg abgestimmt.
+Technik: `DisplayRotate` zur Laufzeit initialisiert den Display-Treiber neu und setzt dabei die
+Invertierung zurück (Bild weiß). `rotate_display()` setzt deshalb danach `DisplayInvert 1` und
+lässt LVGL den ganzen Bildschirm neu zeichnen (`invalidate()`), sonst bleiben Reste der alten
+Lage am Rand. Die Versätze `:0`–`:3` in `display.ini` gelten für Start und Laufzeit gleich.
 
 ## Reapply (erneut anwenden)
 
